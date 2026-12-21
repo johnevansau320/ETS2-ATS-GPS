@@ -110,7 +110,8 @@ class TelemetryClient(
                 }
             } catch (e: Exception) {
                 failures++
-                ui.post { onStatus("No telemetry server (${e.javaClass.simpleName}) - retrying") }
+                val msg = if (e is TsGpsDevice.Refused) e.message ?: "" else "No telemetry server (${e.javaClass.simpleName}) - retrying"
+                ui.post { onStatus(msg) }
                 delay = if (failures < 5) 700L else 2000L
             }
             if (running) bg.postDelayed(this, delay)
@@ -144,8 +145,9 @@ class TelemetryClient(
         val c = URL("http://$h/api/ets2/telemetry").openConnection() as HttpURLConnection
         c.connectTimeout = 1500
         c.readTimeout = 1500
+        TsGpsDevice.apply(c)
         try {
-            val text = c.inputStream.bufferedReader().use { it.readText() }
+            val text = TsGpsDevice.read(c)
             val j = JSONObject(text)
             val game = j.optJSONObject("game")
             val truck = j.optJSONObject("truck")
